@@ -1,0 +1,1191 @@
+<html lang="en" style="--vw-unit: 25.45px;"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- FIXED: Added theme-color meta tag for mobile browser UI -->
+<meta name="theme-color" content="#000000">
+<!-- FIXED: Added PWA tags for fullscreen "app-like" mode to control status bar and bounce area -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Chafik Studio</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+<style>
+:root {
+--scale: 2;
+--gap-scale: 1;
+--gap-color: #000000;
+--gradient-height-scale: 1;
+--vw-unit: 1vw;
+/* Updated variables for arrow control */
+--arrow-h-pos: 3%;
+--arrow-v-pos: 3%;
+--arrow-scale: 1;
+}
+/* FIXED: Added html background to prevent white rectangle on overscroll/recoil */
+html {
+background-color: black;
+height: 100%; /* Added to ensure html fills viewport */
+}
+body {
+background-color: black;
+margin: 0;
+padding: 0;
+font-family: Arial, sans-serif;
+overflow-y: scroll;
+-ms-overflow-style: none;
+scrollbar-width: none;
+overflow-x: hidden;
+min-height: 100%; /* Added to ensure body fills html */
+}
+body::-webkit-scrollbar {
+display: none;
+}
+/* Added for mobile safe area buffer */
+#mobile-top-buffer {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: env(safe-area-inset-top);
+    background-color: var(--gap-color);
+    z-index: 1002;
+    pointer-events: none;
+}
+.container {
+width: calc(50 * var(--vw-unit) * var(--scale));
+margin: 0 auto;
+border: 0;
+background-color: white;
+box-sizing: border-box;
+}
+.header {
+text-align: center;
+padding: 0;
+position: sticky;
+top: 0;
+z-index: 10;
+border: calc(0.5 * var(--vw-unit) * var(--scale) * var(--gap-scale)) solid var(--gap-color);
+box-sizing: border-box;
+width: 100%;
+}
+.red-bar {
+background-color: white;
+}
+.green-gap {
+background-color: var(--gap-color);
+height: calc(0.5 * var(--vw-unit) * var(--scale) * var(--gap-scale));
+}
+.red-top {
+height: calc(4 * var(--vw-unit) * var(--scale));
+}
+.red-bottom {
+height: calc(2.5 * var(--vw-unit) * var(--scale));
+}
+.grid {
+display: flex;
+flex-wrap: wrap;
+justify-content: center;
+background-color: var(--gap-color);
+gap: calc(0.5 * var(--vw-unit) * var(--scale) * var(--gap-scale));
+border-left: calc(0.5 * var(--vw-unit) * var(--scale) * var(--gap-scale)) solid var(--gap-color);
+border-right: calc(0.5 * var(--vw-unit) * var(--scale) * var(--gap-scale)) solid var(--gap-color);
+width: 100%;
+box-sizing: border-box;
+}
+.cell {
+background-color: white;
+aspect-ratio: 2.1 / 1;
+transition: transform 0.2s ease-in-out;
+flex-basis: calc((100% - 2 * calc(0.5 * var(--vw-unit) * var(--scale) * var(--gap-scale))) / 3);
+box-sizing: border-box;
+}
+.cell:hover {
+transform: scale(1.025);
+}
+.bottom-gradient {
+position: fixed;
+bottom: 0;
+left: 0;
+width: 100%;
+height: calc((50 * var(--vw-unit) - 2 * var(--vw-unit)) / 3 / 2.1 / 2);
+background: linear-gradient(to top, black, transparent);
+pointer-events: none;
+display: block;
+}
+#dev-mode {
+position: fixed;
+top: 0;
+right: -30vw; /* Default closed state for desktop */
+width: 30vw; /* Default width for desktop */
+height: 100vh;
+background: black;
+color: white;
+border-left: 1px solid gray;
+transition: right 0.3s;
+overflow: auto;
+padding: 1em;
+box-sizing: border-box;
+z-index: 1100;
+}
+.dev-section {
+margin-bottom: 1em;
+}
+.preview {
+aspect-ratio: 2.1 / 1;
+background-color: white;
+object-fit: cover;
+}
+/* Added style for the arrow placeholder */
+.arrow-placeholder {
+position: absolute;
+top: var(--arrow-v-pos);
+left: var(--arrow-h-pos);
+width: calc(2em * var(--arrow-scale)); /* Base size */
+height: calc(2em * var(--arrow-scale));
+background-color: red; /* Default red square */
+background-size: contain;
+background-repeat: no-repeat;
+background-position: center;
+z-index: 1001; /* Above presentation images */
+cursor: pointer;
+font-size: 1rem; /* Establish a base for 'em' */
+}
+@media (max-width: 1024px) {
+/* FIXED: Added gap scale for tablet/landscape mobile modes (116%) */
+:root {
+  --gap-scale: 1.16;
+}
+.container {
+width: 100%;
+}
+.cell {
+flex-basis: calc((100% - 2 * calc(0.5 * var(--vw-unit) * var(--scale) * var(--gap-scale))) / 3);
+}
+}
+
+/* --- MODIFIED: Mobile Portrait (max-width 600px) --- */
+@media (max-width: 600px) and (orientation: portrait) {
+  :root {
+    --gap-scale: 3;
+    --arrow-scale: 0.65;
+    --arrow-v-pos: 7%;
+    --arrow-h-pos: 4%;
+  }
+  .container {
+    width: 100%;
+    /* FIXED: Add padding to prevent sticky header overlap at top */
+    padding-top: env(safe-area-inset-top);
+  }
+  .cell {
+    flex-basis: 100%;
+  }
+  .cell:hover {
+    transform: none;
+  }
+  #dev-mode {
+    width: 66.7vw;
+    right: -66.7vw;
+  }
+  /* Fix for sticky header under notch */
+  .header {
+    top: env(safe-area-inset-top);
+  }
+  #mobile-top-buffer {
+    display: block;
+  }
+}
+
+/* --- MODIFIED: Mobile Landscape (max-height 600px) --- */
+@media (max-height: 600px) and (orientation: landscape) {
+  :root {
+    /* FIXED: Gap scale set to 116% for landscape phone */
+    --gap-scale: 1.16;
+    --arrow-scale: 0.65;
+    --arrow-v-pos: 7%;
+    --arrow-h-pos: 4%;
+  }
+  .container {
+    width: 100%;
+  }
+  /* Keep 3-column layout on landscape */
+  .cell:hover {
+    transform: none;
+  }
+  #dev-mode {
+    width: 50vw;
+    right: -50vw;
+  }
+  /* Fix for lateral gaps */
+  body {
+    box-sizing: border-box;
+    border-left: env(safe-area-inset-left) solid var(--gap-color);
+    border-right: env(safe-area-inset-right) solid var(--gap-color);
+  }
+  /* Fix for header scrolling (not sticky) */
+  .header {
+    position: relative;
+    top: 0;
+  }
+}
+
+/* --- MODIFIED: General Mobile Styles (Portrait OR Landscape) --- */
+@media (max-width: 600px) and (orientation: portrait), (max-height: 600px) and (orientation: landscape) {
+  #dev-mode {
+    overflow-x: hidden; /* Prevent horizontal scroll */
+  }
+  /* Styles to make dev mode content fit */
+  #dev-mode details summary, #dev-mode details div {
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+  }
+  #dev-mode input, #dev-mode button, #dev-mode select {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  #dev-mode .dev-section > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  #dev-mode .dev-section > div input[type="range"] {
+    flex-grow: 1;
+    min-width: 100px;
+  }
+  #dev-mode .dev-section > div input[type="number"] {
+    width: 70px;
+  }
+}
+</style>
+</head>
+<body>
+<div id="mobile-top-buffer"></div>
+<div class="container">
+<div class="header">
+<div class="red-bar red-top" style="--img-aspect: 0.0957546828668547; height: 0px; padding-bottom: calc(var(--img-aspect) * 100%); background: url(&quot;images/top.png&quot;) center center / 100% no-repeat;"></div>
+<div class="green-gap"></div>
+<div class="red-bar red-bottom" style="--img-aspect: 0.04067796610169491; height: 0px; padding-bottom: calc(var(--img-aspect) * 100%); background: url(&quot;images/bottom.png&quot;) center center / 100% no-repeat;"></div>
+</div>
+<div class="grid">
+<div class="cell" data-index="0" style="background: url(&quot;images/cover_0.png&quot;) center center / cover no-repeat;"></div>
+<div class="cell" data-index="1" style="background: url(&quot;images/cover_1.png&quot;) center center / cover no-repeat;"></div>
+<div class="cell" data-index="2" style="background: url(&quot;images/cover_2.png&quot;) center center / cover no-repeat;"></div>
+<div class="cell" data-index="3"></div>
+<div class="cell" data-index="4"></div>
+<div class="cell" data-index="5"></div>
+<div class="cell" data-index="6"></div>
+<div class="cell" data-index="7"></div>
+<div class="cell" data-index="8"></div>
+<div class="cell" data-index="9"></div>
+<div class="cell" data-index="10"></div>
+<div class="cell" data-index="11"></div>
+<div class="cell" data-index="12"></div>
+<div class="cell" data-index="13"></div>
+<div class="cell" data-index="14"></div>
+<div class="cell" data-index="15"></div>
+<div class="cell" data-index="16"></div>
+<div class="cell" data-index="17"></div>
+</div>
+</div>
+<div class="bottom-gradient" style="height: 193.917px; display: block;"></div>
+<div id="dev-mode" style="right: -30vw;">
+<h3 style="display: flex; justify-content: space-between; align-items: center; margin-top: 0;">
+    Dev Mode
+    <span id="close-dev-mode" style="cursor: pointer; font-size: 1.5em; line-height: 1; padding: 0 0.5em; user-select: none;">-</span>
+</h3>
+<div class="dev-section">
+<h4>Images</h4>
+<label>Top Image: <input type="file" id="top-img" accept="image/png"></label>
+<br>
+<label>Bottom Image: <input type="file" id="bottom-img" accept="image/png"></label>
+<br>
+<button id="embed-logos">Embed</button>
+</div>
+<div class="dev-section">
+<h4>Gap Size</h4>
+<div id="gap-controls" style="display:block;">
+<input type="range" id="gap-slider" min="10" max="500" value="100" step="1">
+<input type="number" id="gap-input" min="10" max="500" value="100" step="1"> %
+</div>
+</div>
+<div class="dev-section">
+<h4>Gradient height <input type="checkbox" id="gradient-toggle" checked=""></h4>
+<div id="gradient-controls" style="display:block;">
+<input type="range" id="gradient-slider" min="10" max="500" value="100" step="1">
+<input type="number" id="gradient-input" min="10" max="500" value="100" step="1"> %
+</div>
+</div>
+<div class="dev-section">
+<h4>Central Block Scale</h4>
+<div id="scale-controls" style="display:block;">
+<input type="range" id="scale-slider" min="10" max="500" value="200" step="1">
+<input type="number" id="scale-input" min="10" max="500" value="200" step="1"> %
+</div>
+</div>
+<div class="dev-section">
+<h4>Arrow settings</h4>
+<input type="file" id="arrow-img-input" accept="image/png" style="display:none;">
+<button id="add-arrow-btn">Add Arrow</button>
+<br><br>
+<label>Arrow horizontal position</label>
+<div>
+<input type="range" id="arrow-h-slider" min="0" max="100" value="3" step="1">
+<input type="number" id="arrow-h-input" min="0" max="100" value="3" step="1"> %
+</div>
+<br>
+<label>Arrow vertical position</label>
+<div>
+<input type="range" id="arrow-v-slider" min="0" max="100" value="3" step="1">
+<input type="number" id="arrow-v-input" min="0" max="100" value="3" step="1"> %
+</div>
+<br>
+<label>Arrow scale</label>
+<div>
+<input type="range" id="arrow-scale-slider" min="10" max="300" value="100" step="1">
+<input type="number" id="arrow-scale-input" min="10" max="300" value="100" step="1"> %
+</div>
+</div>
+<div class="dev-section">
+<h4>Gap Color</h4>
+<select id="gap-color">
+<option value="#000000">Black</option>
+<option value="#ffffff">White</option>
+<option value="#ff0000">Red</option>
+</select>
+</div>
+<div class="dev-section">
+<h4>Background Color</h4>
+<select id="background-color">
+<option value="#000000">Black</option>
+<option value="#ffffff">White</option>
+</select>
+</div>
+<div class="dev-section">
+<h4>Projects</h4>
+<details open=""><summary><img class="preview" data-index="0" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy" src="images/cover_0.png">Project 1</summary><div><button class="change-cover" data-index="0">Change cover</button><input type="file" class="cover-input" data-index="0" accept="image/*" style="display:none;"><button class="add-slides" data-index="0">Add slides</button><input type="file" multiple="" class="slides-input" data-index="0" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="0">Delete all slides</button><button class="rename" data-index="0">Rename</button><button class="delete-project" data-index="0" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="0"><li>project1-slide1.jpg<button>Delete</button></li><li>project1-slide2.jpg<button>Delete</button></li><li>project1-slide3.jpg<button>Delete</button></li><li>project1-slide4.jpg<button>Delete</button></li><li>project1-slide5.jpg<button>Delete</button></li><li>project1-slide6.jpg<button>Delete</button></li><li>project1-slide7.jpg<button>Delete</button></li></ul></div></details><hr>
+<details open=""><summary><img class="preview" data-index="1" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy" src="images/cover_1.png">Project 2</summary><div><button class="change-cover" data-index="1">Change cover</button><input type="file" class="cover-input" data-index="1" accept="image/*" style="display:none;"><button class="add-slides" data-index="1">Add slides</button><input type="file" multiple="" class="slides-input" data-index="1" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="1">Delete all slides</button><button class="rename" data-index="1">Rename</button><button class="delete-project" data-index="1" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="1"></ul></div></details><hr>
+<details open=""><summary><img class="preview" data-index="2" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy" src="images/cover_2.png">Project 3</summary><div><button class="change-cover" data-index="2">Change cover</button><input type="file" class="cover-input" data-index="2" accept="image/*" style="display:none;"><button class="add-slides" data-index="2">Add slides</button><input type="file" multiple="" class="slides-input" data-index="2" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="2">Delete all slides</button><button class="rename" data-index="2">Rename</button><button class="delete-project" data-index="2" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="2"></ul></div></details><hr>
+<details><summary><img class="preview" data-index="3" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy">Project 4</summary><div><button class="change-cover" data-index="3">Change cover</button><input type="file" class="cover-input" data-index="3" accept="image/*" style="display:none;"><button class="add-slides" data-index="3">Add slides</button><input type="file" multiple="" class="slides-input" data-index="3" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="3">Delete all slides</button><button class="rename" data-index="3">Rename</button><button class="delete-project" data-index="3" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="3"></ul></div></details><hr>
+<details><summary><img class="preview" data-index="4" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy">Project 5</summary><div><button class="change-cover" data-index="4">Change cover</button><input type="file" class="cover-input" data-index="4" accept="image/*" style="display:none;"><button class="add-slides" data-index="4">Add slides</button><input type="file" multiple="" class="slides-input" data-index="4" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="4">Delete all slides</button><button class="rename" data-index="4">Rename</button><button class="delete-project" data-index="4" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="4"></ul></div></details><hr>
+<details><summary><img class="preview" data-index="5" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy">Project 6</summary><div><button class="change-cover" data-index="5">Change cover</button><input type="file" class="cover-input" data-index="5" accept="image/*" style="display:none;"><button class="add-slides" data-index="5">Add slides</button><input type="file" multiple="" class="slides-input" data-index="5" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="5">Delete all slides</button><button class="rename" data-index="5">Rename</button><button class="delete-project" data-index="5" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="5"></ul></div></details><hr>
+<details><summary><img class="preview" data-index="6" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy">Project 7</summary><div><button class="change-cover" data-index="6">Change cover</button><input type="file" class="cover-input" data-index="6" accept="image/*" style="display:none;"><button class="add-slides" data-index="6">Add slides</button><input type="file" multiple="" class="slides-input" data-index="6" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="6">Delete all slides</button><button class="rename" data-index="6">Rename</button><button class="delete-project" data-index="6" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="6"></ul></div></details><hr>
+<details><summary><img class="preview" data-index="7" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy">Project 8</summary><div><button class="change-cover" data-index="7">Change cover</button><input type="file" class="cover-input" data-index="7" accept="image/*" style="display:none;"><button class="add-slides" data-index="7">Add slides</button><input type="file" multiple="" class="slides-input" data-index="7" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="7">Delete all slides</button><button class="rename" data-index="7">Rename</button><button class="delete-project" data-index="7" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="7"></ul></div></details><hr>
+<details><summary><img class="preview" data-index="8" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy">Project 9</summary><div><button class="change-cover" data-index="8">Change cover</button><input type="file" class="cover-input" data-index="8" accept="image/*" style="display:none;"><button class="add-slides" data-index="8">Add slides</button><input type="file" multiple="" class="slides-input" data-index="8" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="8">Delete all slides</button><button class="rename" data-index="8">Rename</button><button class="delete-project" data-index="8" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="8"></ul></div></details><hr>
+<details><summary><img class="preview" data-index="9" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy">Project 10</summary><div><button class="change-cover" data-index="9">Change cover</button><input type="file" class="cover-input" data-index="9" accept="image/*" style="display:none;"><button class="add-slides" data-index="9">Add slides</button><input type="file" multiple="" class="slides-input" data-index="9" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="9">Delete all slides</button><button class="rename" data-index="9">Rename</button><button class="delete-project" data-index="9" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="9"></ul></div></details><hr>
+<details><summary><img class="preview" data-index="10" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy">Project 11</summary><div><button class="change-cover" data-index="10">Change cover</button><input type="file" class="cover-input" data-index="10" accept="image/*" style="display:none;"><button class="add-slides" data-index="10">Add slides</button><input type="file" multiple="" class="slides-input" data-index="10" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="10">Delete all slides</button><button class="rename" data-index="10">Rename</button><button class="delete-project" data-index="10" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="10"></ul></div></details><hr>
+<details><summary><img class="preview" data-index="11" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy">Project 12</summary><div><button class="change-cover" data-index="11">Change cover</button><input type="file" class="cover-input" data-index="11" accept="image/*" style="display:none;"><button class="add-slides" data-index="11">Add slides</button><input type="file" multiple="" class="slides-input" data-index="11" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="11">Delete all slides</button><button class="rename" data-index="11">Rename</button><button class="delete-project" data-index="11" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="11"></ul></div></details><hr>
+<details><summary><img class="preview" data-index="12" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy">Project 13</summary><div><button class="change-cover" data-index="12">Change cover</button><input type="file" class="cover-input" data-index="12" accept="image/*" style="display:none;"><button class="add-slides" data-index="12">Add slides</button><input type="file" multiple="" class="slides-input" data-index="12" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="12">Delete all slides</button><button class="rename" data-index="12">Rename</button><button class="delete-project" data-index="12" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="12"></ul></div></details><hr>
+<details><summary><img class="preview" data-index="13" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy">Project 14</summary><div><button class="change-cover" data-index="13">Change cover</button><input type="file" class="cover-input" data-index="13" accept="image/*" style="display:none;"><button class="add-slides" data-index="13">Add slides</button><input type="file" multiple="" class="slides-input" data-index="13" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="13">Delete all slides</button><button class="rename" data-index="13">Rename</button><button class="delete-project" data-index="13" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="13"></ul></div></details><hr>
+<details><summary><img class="preview" data-index="14" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy">Project 15</summary><div><button class="change-cover" data-index="14">Change cover</button><input type="file" class="cover-input" data-index="14" accept="image/*" style="display:none;"><button class="add-slides" data-index="14">Add slides</button><input type="file" multiple="" class="slides-input" data-index="14" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="14">Delete all slides</button><button class="rename" data-index="14">Rename</button><button class="delete-project" data-index="14" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="14"></ul></div></details><hr>
+<details><summary><img class="preview" data-index="15" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy">Project 16</summary><div><button class="change-cover" data-index="15">Change cover</button><input type="file" class="cover-input" data-index="15" accept="image/*" style="display:none;"><button class="add-slides" data-index="15">Add slides</button><input type="file" multiple="" class="slides-input" data-index="15" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="15">Delete all slides</button><button class="rename" data-index="15">Rename</button><button class="delete-project" data-index="15" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="15"></ul></div></details><hr>
+<details><summary><img class="preview" data-index="16" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy">Project 17</summary><div><button class="change-cover" data-index="16">Change cover</button><input type="file" class="cover-input" data-index="16" accept="image/*" style="display:none;"><button class="add-slides" data-index="16">Add slides</button><input type="file" multiple="" class="slides-input" data-index="16" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="16">Delete all slides</button><button class="rename" data-index="16">Rename</button><button class="delete-project" data-index="16" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="16"></ul></div></details><hr>
+<details><summary><img class="preview" data-index="17" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy">Project 18</summary><div><button class="change-cover" data-index="17">Change cover</button><input type="file" class="cover-input" data-index="17" accept="image/*" style="display:none;"><button class="add-slides" data-index="17">Add slides</button><input type="file" multiple="" class="slides-input" data-index="17" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="17">Delete all slides</button><button class="rename" data-index="17">Rename</button><button class="delete-project" data-index="17" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="17"></ul></div></details><hr>
+<button id="add-new-project">Add new project</button>
+<button id="export-final">Export final</button>
+</div>
+</div>
+<script>
+// Added variable to store the arrow image URL
+let arrowImageUrl = '';
+// Added touch device check
+const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
+const updateUnits = () => {
+  const vwUnit = (document.documentElement.clientWidth / 100) + 'px';
+  document.documentElement.style.setProperty('--vw-unit', vwUnit);
+};
+window.addEventListener('resize', updateUnits);
+updateUnits();
+
+// ADDED: Set initial slider values for mobile
+if (window.matchMedia("(max-width: 600px) and (orientation: portrait)").matches || window.matchMedia("(max-height: 600px) and (orientation: landscape)").matches) {
+    // Set defaults from mobile CSS
+    const arrowHSlider = document.getElementById('arrow-h-slider');
+    const arrowHInput = document.getElementById('arrow-h-input');
+    const arrowVSlider = document.getElementById('arrow-v-slider');
+    const arrowVInput = document.getElementById('arrow-v-input');
+    const arrowScaleSlider = document.getElementById('arrow-scale-slider');
+    const arrowScaleInput = document.getElementById('arrow-scale-input');
+
+    arrowHSlider.value = 4;
+    arrowHInput.value = 4;
+    arrowVSlider.value = 7;
+    arrowVInput.value = 7;
+    arrowScaleSlider.value = 65;
+    arrowScaleInput.value = 65;
+}
+
+const gradient = document.querySelector('.bottom-gradient');
+const cell = document.querySelector('.cell');
+const gradientToggle = document.getElementById('gradient-toggle'); // ← added
+const checkBottom = () => {
+  if (!gradientToggle.checked) {
+    gradient.style.display = 'none';
+    return;
+  }
+  if (window.pageYOffset + window.innerHeight > document.documentElement.scrollHeight - 1) {
+    gradient.style.display = 'none';
+  } else {
+    gradient.style.display = 'block';
+  }
+};
+const updateHeight = () => {
+  if (cell) {
+    const scale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gradient-height-scale')) || 1;
+    const cellHeight = cell.getBoundingClientRect().height / 2 * scale;
+    gradient.style.height = cellHeight + 'px';
+  }
+};
+window.addEventListener('scroll', checkBottom);
+window.addEventListener('resize', () => {
+  updateHeight();
+  checkBottom();
+});
+updateHeight();
+checkBottom();
+// ← checkbox listener (only new code)
+gradientToggle.addEventListener('change', () => {
+  if (gradientToggle.checked) {
+    updateHeight(); // restore correct height when turning it back on
+  }
+  checkBottom();
+});
+
+// MODIFIED: Helper function to toggle dev mode
+function toggleDevMode() {
+    const dev = document.getElementById('dev-mode');
+    // MODIFIED: Check for mobile portrait and landscape differently
+    const isMobilePortrait = window.matchMedia("(max-width: 600px) and (orientation: portrait)").matches;
+    const isMobileLandscape = window.matchMedia("(max-height: 600px) and (orientation: landscape)").matches;
+    
+    let closedRight = '-30vw'; // PC default
+    if (isMobilePortrait) {
+        closedRight = '-66.7vw'; // Mobile Portrait
+    } else if (isMobileLandscape) {
+        closedRight = '-50vw'; // Mobile Landscape
+    }
+    
+    if (dev.style.right === '0px') {
+        dev.style.right = closedRight; 
+    } else {
+        dev.style.right = '0px'; 
+    }
+} 
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    toggleDevMode(); // MODIFIED
+  } else if (e.key.toLowerCase() === 'f') {
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else {
+      document.documentElement.requestFullscreen();
+    }
+  } else if (e.shiftKey && e.ctrlKey && e.key.toUpperCase() === 'A') {
+    document.getElementById('embed-logos').click();
+  }
+});
+
+// Added: Triple-tap to open dev mode on touch devices
+if (isTouchDevice) {
+    const topImage = document.querySelector('.red-top');
+    let tapCount = 0;
+    let tapTimer = null;
+    topImage.addEventListener('click', () => {
+        tapCount++;
+        if (tapCount === 3) {
+            // This is the triple tap
+            toggleDevMode(); // MODIFIED
+            tapCount = 0;
+            if (tapTimer) clearTimeout(tapTimer);
+            tapTimer = null;
+        }
+        if (tapCount === 1) {
+            // Start timer to reset taps
+            tapTimer = setTimeout(() => {
+                tapCount = 0;
+                tapTimer = null;
+            }, 600); // 600ms window for triple tap
+        }
+    });
+}
+
+// ADDED: Listener for the new close button
+document.getElementById('close-dev-mode').addEventListener('click', toggleDevMode);
+
+// REMOVED: Swipe to close dev mode block was deleted here as requested.
+
+
+document.getElementById('top-img').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.src = reader.result;
+      img.onload = () => {
+        const aspect = img.naturalHeight / img.naturalWidth;
+        const topRed = document.querySelector('.red-top');
+        topRed.style.setProperty('--img-aspect', aspect);
+        topRed.style.height = '0';
+        topRed.style.paddingBottom = 'calc(var(--img-aspect) * 100%)';
+        topRed.style.background = `url(${reader.result})`;
+        topRed.style.backgroundSize = '100% auto';
+        topRed.style.backgroundRepeat = 'no-repeat';
+        topRed.style.backgroundPosition = 'center';
+      };
+    };
+    reader.readAsDataURL(file);
+  }
+});
+document.getElementById('bottom-img').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.src = reader.result;
+      img.onload = () => {
+        const aspect = img.naturalHeight / img.naturalWidth;
+        const bottomRed = document.querySelector('.red-bottom');
+        bottomRed.style.setProperty('--img-aspect', aspect);
+        bottomRed.style.height = '0';
+        bottomRed.style.paddingBottom = 'calc(var(--img-aspect) * 100%)';
+        bottomRed.style.background = `url(${reader.result})`;
+        bottomRed.style.backgroundSize = '100% auto';
+        bottomRed.style.backgroundRepeat = 'no-repeat';
+        bottomRed.style.backgroundPosition = 'center';
+      };
+    };
+    reader.readAsDataURL(file);
+  }
+});
+const gapSlider = document.getElementById('gap-slider');
+const gapInput = document.getElementById('gap-input');
+gapSlider.addEventListener('input', () => {
+  gapInput.value = gapSlider.value;
+  document.documentElement.style.setProperty('--gap-scale', gapSlider.value / 100);
+  updateHeight();
+  checkBottom();
+});
+gapInput.addEventListener('input', () => {
+  gapSlider.value = gapInput.value;
+  document.documentElement.style.setProperty('--gap-scale', gapInput.value / 100);
+  updateHeight();
+  checkBottom();
+});
+const gradientSlider = document.getElementById('gradient-slider');
+const gradientInput = document.getElementById('gradient-input');
+gradientSlider.addEventListener('input', () => {
+  gradientInput.value = gradientSlider.value;
+  document.documentElement.style.setProperty('--gradient-height-scale', gradientSlider.value / 100);
+  updateHeight();
+  checkBottom();
+});
+gradientInput.addEventListener('input', () => {
+  gradientSlider.value = gradientInput.value;
+  document.documentElement.style.setProperty('--gradient-height-scale', gradientInput.value / 100);
+  updateHeight();
+  checkBottom();
+});
+const scaleSlider = document.getElementById('scale-slider');
+const scaleInput = document.getElementById('scale-input');
+scaleSlider.addEventListener('input', () => {
+  scaleInput.value = scaleSlider.value;
+  document.documentElement.style.setProperty('--scale', scaleSlider.value / 100);
+  updateHeight();
+  checkBottom();
+});
+scaleInput.addEventListener('input', () => {
+  scaleSlider.value = scaleInput.value;
+  document.documentElement.style.setProperty('--scale', scaleInput.value / 100);
+  updateHeight();
+  checkBottom();
+});
+// Added event listeners for new arrow controls
+const addArrowBtn = document.getElementById('add-arrow-btn');
+const arrowImgInput = document.getElementById('arrow-img-input');
+
+addArrowBtn.addEventListener('click', () => {
+    arrowImgInput.click();
+});
+
+arrowImgInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) {
+        const reader = new FileReader();
+        reader.onload = () => {
+            arrowImageUrl = reader.result;
+            // If presentation is open, update the arrow image
+            const existingArrow = document.querySelector('.arrow-placeholder');
+            if (existingArrow) {
+                existingArrow.style.backgroundColor = 'transparent';
+                existingArrow.style.backgroundImage = `url(${arrowImageUrl})`;
+            }
+        };
+        reader.readAsDataURL(file);
+    }
+});
+
+// MODIFIED: Event listeners for arrow controls (using %)
+const arrowHSlider = document.getElementById('arrow-h-slider');
+const arrowHInput = document.getElementById('arrow-h-input');
+arrowHSlider.addEventListener('input', () => {
+    arrowHInput.value = arrowHSlider.value;
+    document.documentElement.style.setProperty('--arrow-h-pos', arrowHSlider.value + '%');
+});
+arrowHInput.addEventListener('input', () => {
+    arrowHSlider.value = arrowHInput.value;
+    document.documentElement.style.setProperty('--arrow-h-pos', arrowHInput.value + '%');
+});
+
+const arrowVSlider = document.getElementById('arrow-v-slider');
+const arrowVInput = document.getElementById('arrow-v-input');
+arrowVSlider.addEventListener('input', () => {
+    arrowVInput.value = arrowVSlider.value;
+    document.documentElement.style.setProperty('--arrow-v-pos', arrowVSlider.value + '%');
+});
+arrowVInput.addEventListener('input', () => {
+    arrowVSlider.value = arrowVInput.value;
+    document.documentElement.style.setProperty('--arrow-v-pos', arrowVInput.value + '%');
+});
+
+const arrowScaleSlider = document.getElementById('arrow-scale-slider');
+const arrowScaleInput = document.getElementById('arrow-scale-input');
+arrowScaleSlider.addEventListener('input', () => {
+    arrowScaleInput.value = arrowScaleSlider.value;
+    document.documentElement.style.setProperty('--arrow-scale', arrowScaleSlider.value / 100);
+});
+arrowScaleInput.addEventListener('input', () => {
+    arrowScaleSlider.value = arrowScaleInput.value;
+    document.documentElement.style.setProperty('--arrow-scale', arrowScaleInput.value / 100);
+});
+const gapColorSelect = document.getElementById('gap-color');
+gapColorSelect.addEventListener('change', () => {
+  document.documentElement.style.setProperty('--gap-color', gapColorSelect.value);
+});
+const backgroundColorSelect = document.getElementById('background-color');
+backgroundColorSelect.addEventListener('change', () => {
+  document.body.style.backgroundColor = backgroundColorSelect.value;
+  /* FIXED: Also update the HTML element's background color.
+    This prevents the white rectangle from reappearing on overscroll 
+    if the color is changed in dev mode.
+  */
+  document.documentElement.style.backgroundColor = backgroundColorSelect.value;
+});
+let projects = [{"slides":[{"name":"project1-slide1.jpg","url":"images/project_0_project1-slide1.jpg"},{"name":"project1-slide2.jpg","url":"images/project_0_project1-slide2.jpg"},{"name":"project1-slide3.jpg","url":"images/project_0_project1-slide3.jpg"},{"name":"project1-slide4.jpg","url":"images/project_0_project1-slide4.jpg"},{"name":"project1-slide5.jpg","url":"images/project_0_project1-slide5.jpg"},{"name":"project1-slide6.jpg","url":"images/project_0_project1-slide6.jpg"},{"name":"project1-slide7.jpg","url":"images/project_0_project1-slide7.jpg"}]},{"slides":[]},{"slides":[]},{"slides":[]},{"slides":[]},{"slides":[]},{"slides":[]},{"slides":[]},{"slides":[]},{"slides":[]},{"slides":[]},{"slides":[]},{"slides":[]},{"slides":[]},{"slides":[]},{"slides":[]},{"slides":[]},{"slides":[]}];
+const changeBtns = document.querySelectorAll('.change-cover');
+changeBtns.forEach(btn => {
+  const input = document.querySelector(`.cover-input[data-index="${btn.dataset.index}"]`);
+  btn.addEventListener('click', () => input.click());
+  input.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const index = parseInt(e.target.dataset.index);
+      const reader = new FileReader();
+      reader.onload = () => {
+        const cells = document.querySelectorAll('.cell');
+        const cell = cells[index];
+        cell.style.background = `url(${reader.result})`;
+        cell.style.backgroundSize = 'cover';
+        cell.style.backgroundRepeat = 'no-repeat';
+        cell.style.backgroundPosition = 'center';
+        const preview = document.querySelector(`.preview[data-index="${index}"]`);
+        preview.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+  });
+});
+const addSlidesBtns = document.querySelectorAll('.add-slides');
+addSlidesBtns.forEach(btn => {
+  const input = document.querySelector(`.slides-input[data-index="${btn.dataset.index}"]`);
+  const ul = document.querySelector(`.slides-list[data-index="${btn.dataset.index}"]`);
+  btn.addEventListener('click', () => input.click());
+  input.addEventListener('change', (e) => {
+    const index = parseInt(e.target.dataset.index);
+    let files = Array.from(e.target.files).sort((a, b) => {
+      let na = parseInt(a.name.replace(/\D/g, '')) || 0;
+      let nb = parseInt(b.name.replace(/\D/g, '')) || 0;
+      return na - nb;
+    });
+    Promise.all(files.map(file => {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve({name: file.name, url: reader.result});
+        reader.readAsDataURL(file);
+      });
+    })).then(loadedSlides => {
+      loadedSlides.forEach(slide => {
+        projects[index].slides.push(slide);
+        const li = document.createElement('li');
+        li.textContent = slide.name;
+        const del = document.createElement('button');
+        del.textContent = 'Delete';
+        del.onclick = () => {
+          const currentIndex = parseInt(li.parentNode.dataset.index);
+          const sidx = projects[currentIndex].slides.findIndex(s => s.name === slide.name);
+          if (sidx > -1) projects[currentIndex].slides.splice(sidx, 1);
+          li.remove();
+        };
+        li.append(del);
+        ul.append(li);
+      });
+    });
+  });
+});
+const deleteAllBtns = document.querySelectorAll('.delete-all-slides');
+deleteAllBtns.forEach(btn => {
+  const ul = document.querySelector(`.slides-list[data-index="${btn.dataset.index}"]`);
+  const input = document.querySelector(`.slides-input[data-index="${btn.dataset.index}"]`);
+  btn.addEventListener('click', () => {
+    const index = parseInt(btn.dataset.index);
+    projects[index].slides = [];
+    ul.innerHTML = '';
+    input.value = '';
+  });
+});
+const renameBtns = document.querySelectorAll('.rename');
+renameBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const newName = prompt('Enter new project name:');
+    if (newName) {
+      const summary = btn.closest('details').querySelector('summary');
+      summary.childNodes[1].nodeValue = newName;
+    }
+  });
+});
+const deleteProjectBtns = document.querySelectorAll('.delete-project');
+deleteProjectBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const index = parseInt(btn.dataset.index);
+    if (confirm('Delete this project?')) {
+      const details = btn.closest('details');
+      details.nextSibling.remove(); // remove hr
+      details.remove();
+      const grid = document.querySelector('.grid');
+      const cells = grid.querySelectorAll('.cell');
+      cells[index].remove();
+      projects.splice(index, 1);
+      // Update indices for remaining
+      const remainingDetails = document.querySelectorAll('details');
+      const remainingBtns = document.querySelectorAll('.change-cover, .add-slides, .delete-all-slides, .rename, .delete-project');
+      const remainingInputs = document.querySelectorAll('.cover-input, .slides-input');
+      const remainingUls = document.querySelectorAll('.slides-list');
+      const remainingPreviews = document.querySelectorAll('.preview');
+      remainingBtns.forEach(b => {
+        if (parseInt(b.dataset.index) > index) b.dataset.index--;
+      });
+      remainingInputs.forEach(i => {
+        if (parseInt(i.dataset.index) > index) i.dataset.index--;
+      });
+      remainingUls.forEach(u => {
+        if (parseInt(u.dataset.index) > index) u.dataset.index--;
+      });
+      remainingPreviews.forEach(p => {
+        if (parseInt(p.dataset.index) > index) p.dataset.index--;
+      });
+      remainingDetails.forEach((d, i) => {
+        d.querySelector('summary').childNodes[1].nodeValue = `Project ${i+1}`;
+      });
+      document.querySelectorAll('.grid .cell').forEach((c, j) => c.dataset.index = j);
+    }
+  });
+});
+document.getElementById('add-new-project').addEventListener('click', () => {
+  const index = projects.length;
+  projects.push({slides: []});
+  const projectsSection = document.querySelector('#dev-mode .dev-section:last-of-type');
+  const newDetails = document.createElement('details');
+  newDetails.open = true;
+  newDetails.innerHTML = `<summary><img class="preview" data-index="${index}" style="width:120px;height:auto;margin-right:5px;vertical-align:middle;" loading="lazy">Project ${index+1}</summary><div><button class="change-cover" data-index="${index}">Change cover</button><input type="file" class="cover-input" data-index="${index}" accept="image/*" style="display:none;"><button class="add-slides" data-index="${index}">Add slides</button><input type="file" multiple class="slides-input" data-index="${index}" accept="image/*" style="display:none;"><button class="delete-all-slides" data-index="${index}">Delete all slides</button><button class="rename" data-index="${index}">Rename</button><button class="delete-project" data-index="${index}" style="background-color:red;color:white;">Delete project</button><ul class="slides-list" data-index="${index}"></ul></div>`;
+  projectsSection.insertBefore(newDetails, document.getElementById('add-new-project'));
+  projectsSection.insertBefore(document.createElement('hr'), document.getElementById('add-new-project'));
+  const grid = document.querySelector('.grid');
+  const newCell = document.createElement('div');
+  newCell.className = 'cell';
+  newCell.dataset.index = index;
+  grid.appendChild(newCell);
+  // Add event listeners for new buttons (exact same code as original)
+  const newChangeBtn = newDetails.querySelector('.change-cover');
+  const newInput = newDetails.querySelector('.cover-input');
+  newChangeBtn.addEventListener('click', () => newInput.click());
+  newInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const index = parseInt(e.target.dataset.index);
+      const reader = new FileReader();
+      reader.onload = () => {
+        newCell.style.background = `url(${reader.result})`;
+        newCell.style.backgroundSize = 'cover';
+        newCell.style.backgroundRepeat = 'no-repeat';
+        newCell.style.backgroundPosition = 'center';
+        const preview = newDetails.querySelector('.preview');
+        preview.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+  });
+  const newAddSlidesBtn = newDetails.querySelector('.add-slides');
+  const newSlidesInput = newDetails.querySelector('.slides-input');
+  const newUl = newDetails.querySelector('.slides-list');
+  newAddSlidesBtn.addEventListener('click', () => newSlidesInput.click());
+  newSlidesInput.addEventListener('change', (e) => {
+    const index = parseInt(e.target.dataset.index);
+    let files = Array.from(e.target.files).sort((a, b) => {
+      let na = parseInt(a.name.replace(/\D/g, '')) || 0;
+      let nb = parseInt(b.name.replace(/\D/g, '')) || 0;
+      return na - nb;
+    });
+    Promise.all(files.map(file => {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve({name: file.name, url: reader.result});
+        reader.readAsDataURL(file);
+      });
+    })).then(loadedSlides => {
+      loadedSlides.forEach(slide => {
+        projects[index].slides.push(slide);
+        const li = document.createElement('li');
+        li.textContent = slide.name;
+        const del = document.createElement('button');
+        del.textContent = 'Delete';
+        del.onclick = () => {
+          const currentIndex = parseInt(li.parentNode.dataset.index);
+          const sidx = projects[currentIndex].slides.findIndex(s => s.name === slide.name);
+          if (sidx > -1) projects[currentIndex].slides.splice(sidx, 1);
+          li.remove();
+        };
+        li.append(del);
+        newUl.append(li);
+      });
+    });
+  });
+  const newDeleteAllBtn = newDetails.querySelector('.delete-all-slides');
+  newDeleteAllBtn.addEventListener('click', () => {
+    const index = parseInt(newDeleteAllBtn.dataset.index);
+    projects[index].slides = [];
+    newUl.innerHTML = '';
+    newSlidesInput.value = '';
+  });
+  const newRenameBtn = newDetails.querySelector('.rename');
+  newRenameBtn.addEventListener('click', () => {
+    const newName = prompt('Enter new project name:');
+    if (newName) {
+      newDetails.querySelector('summary').childNodes[1].nodeValue = newName;
+    }
+  });
+  const newDeleteProjectBtn = newDetails.querySelector('.delete-project');
+  newDeleteProjectBtn.addEventListener('click', () => {
+    if (confirm('Delete this project?')) {
+      newDetails.nextSibling.remove(); // remove hr
+      newDetails.remove();
+      newCell.remove();
+      projects.splice(index, 1);
+      // Update indices (exact same code as original)
+      const remainingDetails = document.querySelectorAll('details');
+      const remainingBtns = document.querySelectorAll('.change-cover, .add-slides, .delete-all-slides, .rename, .delete-project');
+      const remainingInputs = document.querySelectorAll('.cover-input, .slides-input');
+      const remainingUls = document.querySelectorAll('.slides-list');
+      const remainingPreviews = document.querySelectorAll('.preview');
+      remainingBtns.forEach(b => {
+        if (parseInt(b.dataset.index) > index) b.dataset.index--;
+      });
+      remainingInputs.forEach(i => {
+        if (parseInt(i.dataset.index) > index) i.dataset.index--;
+      });
+      remainingUls.forEach(u => {
+        if (parseInt(u.dataset.index) > index) u.dataset.index--;
+      });
+      remainingPreviews.forEach(p => {
+        if (parseInt(p.dataset.index) > index) p.dataset.index--;
+      });
+      remainingDetails.forEach((d, i) => {
+        d.querySelector('summary').childNodes[1].nodeValue = `Project ${i+1}`;
+      });
+      document.querySelectorAll('.grid .cell').forEach((c, j) => c.dataset.index = j);
+    }
+  });
+  newCell.addEventListener('click', openPresentation);
+});
+document.getElementById('embed-logos').addEventListener('click', () => {
+  const topRed = document.querySelector('.red-top');
+  const bottomRed = document.querySelector('.red-bottom');
+  const topBg = topRed.style.backgroundImage ? topRed.style.backgroundImage.slice(5, -2) : '';
+  const bottomBg = bottomRed.style.backgroundImage ? bottomRed.style.backgroundImage.slice(5, -2) : '';
+  if (!topBg && !bottomBg) {
+    alert('No logos uploaded to embed.');
+    return;
+  }
+  let html = document.documentElement.outerHTML;
+  if (topBg) {
+    html = html.replace(/\.red-top\s*{[^}]*}/, `.red-top { background: url(${topBg}); background-size: 100% auto; background-repeat: no-repeat; background-position: center; height: 0; padding-bottom: calc(var(--img-aspect) * 100%); }`);
+  }
+  if (bottomBg) {
+    html = html.replace(/\.red-bottom\s*{[^}]*}/, `.red-bottom { background: url(${bottomBg}); background-size: 100% auto; background-repeat: no-repeat; background-position: center; height: 0; padding-bottom: calc(var(--img-aspect) * 100%); }`);
+  }
+  const blob = new Blob([html], {type: 'text/html'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'embedded_chafik_studio.html';
+  a.click();
+});
+document.querySelectorAll('.grid .cell').forEach((cell, i) => {
+  cell.dataset.index = i;
+  cell.addEventListener('click', openPresentation);
+});
+function openPresentation() {
+  const index = parseInt(this.dataset.index);
+  const slides = projects[index].slides;
+  if (slides.length === 0) return;
+  const pres = document.createElement('div');
+  pres.id = 'presentation';
+  pres.style.position = 'fixed';
+  pres.style.top = '0';
+  pres.style.left = '0';
+  pres.style.width = '100vw';
+  pres.style.height = '100vh';
+  pres.style.background = 'black';
+  pres.style.display = 'flex';
+  pres.style.alignItems = 'center';
+  pres.style.justifyContent = 'center';
+  pres.style.zIndex = '1000';
+  pres.style.opacity = '0';
+  pres.style.transition = 'opacity 0.3s ease';
+  
+  // Added: Variables for swipe detection
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let justSwiped = false;
+
+  const container = document.createElement('div');
+  container.style.position = 'relative';
+  container.style.width = '100%';
+  container.style.height = '100%';
+  slides.forEach((slide, i) => {
+    const img = document.createElement('img');
+    img.src = slide.url;
+    img.loading = 'lazy';
+    img.style.position = 'absolute';
+    img.style.top = '0';
+    img.style.left = '0';
+    img.style.width = '100%';
+    img.style.height = '100%';
+    img.style.objectFit = 'contain';
+    img.style.opacity = i === 0 ? '1' : '0';
+    img.style.transition = 'opacity 0.3s ease';
+    container.appendChild(img);
+  });
+  pres.appendChild(container);
+
+  // Replaced close button with arrow placeholder
+  const arrowElement = document.createElement('div');
+  arrowElement.className = 'arrow-placeholder'; // Use the new CSS class
+
+  // Apply existing image if one has been loaded
+  if (arrowImageUrl) {
+      arrowElement.style.backgroundColor = 'transparent';
+      arrowElement.style.backgroundImage = `url(${arrowImageUrl})`;
+  }
+  pres.appendChild(arrowElement);
+
+  // Added: Swipe listeners for touch devices
+  if (isTouchDevice) {
+      pres.addEventListener('touchstart', (e) => {
+          if (e.target === arrowElement) return; // Don't swipe on arrow
+          touchStartX = e.changedTouches[0].screenX;
+          touchStartY = e.changedTouches[0].screenY;
+          justSwiped = false; // Reset on new touch
+      }, { passive: true }); // Use passive for better scroll performance
+
+      pres.addEventListener('touchend', (e) => {
+          if (e.target === arrowElement) return;
+          if (touchStartX === 0) return; // No touchstart recorded
+
+          const touchEndX = e.changedTouches[0].screenX;
+          const touchEndY = e.changedTouches[0].screenY;
+          const deltaX = touchEndX - touchStartX;
+          const deltaY = touchEndY - touchStartY;
+          const minSwipeDist = 50;  // Min horizontal distance
+          const maxPerpDist = 75; // Max vertical distance
+
+          // Reset start X
+          touchStartX = 0; 
+          touchStartY = 0;
+
+          // Check for a horizontal swipe
+          if (Math.abs(deltaX) > minSwipeDist && Math.abs(deltaY) < maxPerpDist) {
+              if (deltaX < 0) {
+                  // Swipe Left
+                  showSlide(current + 1);
+              } else {
+                  // Swipe Right
+                  showSlide(current - 1);
+              }
+              justSwiped = true; // Set flag to prevent click
+          }
+      });
+  }
+
+  document.body.appendChild(pres);
+  setTimeout(() => pres.style.opacity = '1', 10);
+  let current = 0;
+  const showSlide = (newIndex) => {
+    const imgs = container.querySelectorAll('img');
+    imgs[current].style.opacity = '0';
+    current = newIndex;
+    if (current < 0) current = slides.length - 1;
+    if (current >= slides.length) current = 0;
+    imgs[current].style.opacity = '1';
+  };
+  pres.addEventListener('click', (e) => {
+    // Added: Prevent click-to-navigate if a swipe just happened
+    if (isTouchDevice && justSwiped) {
+        justSwiped = false;
+        return;
+    }
+
+    // Modified to check for arrowElement
+    if (e.target === arrowElement) return; // Don't advance slide if arrow is clicked
+    const rect = pres.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    if (x > rect.width / 2) {
+      showSlide(current + 1);
+    } else {
+      showSlide(current - 1);
+    }
+  });
+  const keyHandler = (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ') {
+      e.preventDefault();
+      showSlide(current + 1);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      showSlide(current - 1);
+    }
+  };
+  document.addEventListener('keydown', keyHandler);
+
+  // Modified to use arrowElement as the close button
+  arrowElement.addEventListener('click', () => { // The arrow is now the close button
+    document.removeEventListener('keydown', keyHandler);
+    pres.style.opacity = '0';
+    setTimeout(() => pres.remove(), 300);
+  });
+}
+document.getElementById('export-final').addEventListener('click', () => {
+  const dev = document.getElementById('dev-mode');
+  // MODIFIED: Check screen width and orientation to set correct closed position
+  const isMobilePortrait = window.matchMedia("(max-width: 600px) and (orientation: portrait)").matches;
+  const isMobileLandscape = window.matchMedia("(max-height: 600px) and (orientation: landscape)").matches;
+  
+  if (isMobilePortrait) {
+      dev.style.right = '-66.7vw';
+  } else if (isMobileLandscape) {
+      dev.style.right = '-50vw';
+  } else {
+      dev.style.right = '-30vw';
+  }
+  
+  exportZip();
+});
+async function exportZip() {
+  const zip = new JSZip();
+  const imagesFolder = zip.folder("images");
+  const replacementMap = {};
+  const promises = [];
+  // Top
+  const topRed = document.querySelector('.red-top');
+  const topBg = topRed.style.backgroundImage ? topRed.style.backgroundImage.slice(5, -2) : '';
+  if (topBg.startsWith('data:')) {
+    const promise = fetch(topBg).then(res => res.blob()).then(blob => {
+      imagesFolder.file('top.png', blob);
+      replacementMap[topBg] = 'images/top.png';
+    });
+    promises.push(promise);
+  }
+  // Bottom
+  const bottomRed = document.querySelector('.red-bottom');
+  const bottomBg = bottomRed.style.backgroundImage ? bottomRed.style.backgroundImage.slice(5, -2) : '';
+  if (bottomBg.startsWith('data:')) {
+    const promise = fetch(bottomBg).then(res => res.blob()).then(blob => {
+      imagesFolder.file('bottom.png', blob);
+      replacementMap[bottomBg] = 'images/bottom.png';
+    });
+    promises.push(promise);
+  }
+  // Covers from cells and previews
+  const cells = document.querySelectorAll('.cell');
+  const previews = document.querySelectorAll('.preview');
+  for (let i = 0; i < cells.length; i++) {
+    const bg = cells[i].style.backgroundImage ? cells[i].style.backgroundImage.slice(5, -2) : '';
+    if (bg.startsWith('data:')) {
+      const promise = fetch(bg).then(res => res.blob()).then(blob => {
+        const filename = `cover_${i}.png`;
+        imagesFolder.file(filename, blob);
+        replacementMap[bg] = 'images/' + filename;
+      });
+      promises.push(promise);
+    }
+    const previewSrc = previews[i] ? previews[i].src : '';
+    if (previewSrc.startsWith('data:')) {
+      replacementMap[previewSrc] = 'images/cover_' + i + '.png';
+    }
+  }
+  // Slides
+  for (let p = 0; p < projects.length; p++) {
+    for (let s = 0; s < projects[p].slides.length; s++) {
+      const url = projects[p].slides[s].url;
+      if (url.startsWith('data:')) {
+        const promise = fetch(url).then(res => res.blob()).then(blob => {
+          const filename = `project_${p}_${projects[p].slides[s].name}`;
+          imagesFolder.file(filename, blob);
+          // FIXED: Removed the extra 'f' + from the path
+          replacementMap[url] = 'images/' + filename;
+        });
+        promises.push(promise);
+      }
+    }
+  }
+
+  // Added: Arrow Image
+  if (arrowImageUrl.startsWith('data:')) {
+      const promise = fetch(arrowImageUrl).then(res => res.blob()).then(blob => {
+          imagesFolder.file('arrow.png', blob);
+          replacementMap[arrowImageUrl] = 'images/arrow.png';
+      });
+      promises.push(promise);
+  }
+
+  await Promise.all(promises);
+  // Serialize projects with replaced urls
+  const updatedProjects = projects.map(p => ({
+    slides: p.slides.map(s => ({
+      name: s.name,
+      url: replacementMap[s.url] || s.url
+    }))
+  }));
+  const serializedProjects = JSON.stringify(updatedProjects);
+  // Get html
+  let html = document.documentElement.outerHTML;
+  // Replace data URLs in html
+  for (const [oldUrl, newUrl] of Object.entries(replacementMap)) {
+    html = html.replaceAll(oldUrl, newUrl);
+  }
+  // Replace the projects init
+  html = html.replace(/let projects = Array.from\(\{length: 18\}, \(\) => \(\{slides: \[\]\}\)\);/, `let projects = ${serializedProjects};`);
+  
+  // Added: Replace the arrowImageUrl init
+  const exportedArrowUrl = replacementMap[arrowImageUrl] || arrowImageUrl;
+  html = html.replace(/let arrowImageUrl = '';/, `let arrowImageUrl = '${exportedArrowUrl}';`);
+
+  // Add to zip
+  zip.file("index.html", html);
+  zip.generateAsync({type: "blob"}).then(blob => {
+    saveAs(blob, "chafik_studio.zip");
+  });
+}
+</script>
+
+</body></html>
